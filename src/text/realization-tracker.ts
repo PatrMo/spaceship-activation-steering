@@ -1,3 +1,4 @@
+import { labelOf, type Control } from "./dimension.ts"
 import type { RealizationSource } from "./realization.ts"
 import type { Span } from "./segments.ts"
 import { isComplete, sentenceAt, sentenceUnderKnob, type StoryLayout } from "./story-layout.ts"
@@ -9,12 +10,12 @@ const MAX_SENTENCES = 20
 const CONTEXT_SENTENCES = 3
 const MAX_CACHED = 1000
 
-/** A control in words, e.g. "tension: very strained", tracked in the sentences starting at or after `origin` in the combined text. */
-export type Tracking = { control: string; origin: number; controller: AbortController }
+/** A control as its knob was dropped, tracked in the sentences starting at or after `origin` in the combined text. */
+export type Tracking = { control: Control; origin: number; controller: AbortController }
 
 /**
  * Scores the complete sentences after each tracking's origin, including those generated past the main knob, so the confidence under the knob is known as soon as it moves.
- * Scores are cached by control and sentence, so only new sentences are asked about. Aborting a tracking's controller cancels its requests.
+ * Scores are cached by the control in words and the sentence, so only new sentences are asked about. Aborting a tracking's controller cancels its requests.
  */
 export function createRealizationTracker(source: RealizationSource, onScore: () => void) {
   const confidences = new Map<string, number>()
@@ -70,6 +71,6 @@ export function createRealizationTracker(source: RealizationSource, onScore: () 
   }
 }
 
-function keyOf(control: string, sentence: string) {
-  return JSON.stringify([control, sentence])
+function keyOf(control: Control, sentence: string) {
+  return JSON.stringify([labelOf(control), sentence])
 }

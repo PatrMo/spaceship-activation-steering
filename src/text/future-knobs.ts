@@ -45,7 +45,9 @@ type FutureKnobsOptions = {
   /** Pinned knobs sit in the margins beside it, level with their sentence. */
   textElement: HTMLElement
   context: () => { text: string; leads: Lead[] }
-  /** Called when what the knobs steer changes: a knob's setting (its value in words and strength level), or a knob pinning. */
+  /** Tells apart the settings of a control that the text generator would write differently from. */
+  settingOf: (control: Control) => string
+  /** Called when what the knobs steer changes: a knob's setting, as `settingOf` tells it, or a knob pinning. */
   onChange: () => void
 }
 
@@ -117,6 +119,7 @@ export function createFutureKnobs({
   realization,
   textElement,
   context,
+  settingOf,
   onChange,
 }: FutureKnobsOptions) {
   const tracker = createRealizationTracker(realization, () => follow(story))
@@ -259,9 +262,7 @@ export function createFutureKnobs({
   }
 
   function controls(): Control[] {
-    return knobs.flatMap((knob) =>
-      knob.dimension && !knob.pinned ? [{ dimension: knob.dimension, position: positionOf(knob), strength: strengthOf(knob) }] : [],
-    )
+    return knobs.flatMap((knob) => (knob.dimension && !knob.pinned ? [controlOf(knob, knob.dimension)] : []))
   }
 
   function keyOf() {
@@ -347,7 +348,7 @@ export function createFutureKnobs({
 
   function startTracking(knob: FutureKnob) {
     stopTracking(knob)
-    knob.tracking = { control: labelOf(knob, knob.dimension!), origin: story.text.length, controller: new AbortController() }
+    knob.tracking = { control: controlOf(knob, knob.dimension!), origin: story.text.length, controller: new AbortController() }
     follow(story)
   }
 
@@ -504,7 +505,7 @@ export function createFutureKnobs({
 
   /** Reports a change only when what the text generator would see differs from the last report. */
   function settle(knob: FutureKnob) {
-    const setting = knob.dimension && `${valueOf({ dimension: knob.dimension, position: positionOf(knob) })}|${strengthLevelOf(strengthOf(knob))}`
+    const setting = knob.dimension && settingOf(controlOf(knob, knob.dimension))
     if (setting === knob.setting) return
     knob.setting = setting
     onChange()
@@ -549,8 +550,8 @@ export function createFutureKnobs({
     return { phase: "choosing" as const, names: knob.menu?.map(({ name }) => name) ?? [], candidate: knob.candidate }
   }
 
-  function labelOf(knob: FutureKnob, dimension: Dimension) {
-    return `${dimension.name}: ${valueOf({ dimension, position: positionOf(knob) })}`
+  function controlOf(knob: FutureKnob, dimension: Dimension): Control {
+    return { dimension, position: positionOf(knob), strength: strengthOf(knob) }
   }
 
   function positionOf(knob: FutureKnob) {

@@ -1,36 +1,38 @@
-import { KEY_STORAGE as CEREBRAS_KEY_STORAGE } from "../llm/cerebras.ts"
-import { KEY_STORAGE as GEMINI_KEY_STORAGE } from "../llm/decisions.ts"
-
-/** Each key's field in the dialog's form, by name, and where it is kept for reuse. */
-const KEY_FIELDS = { cerebras: CEREBRAS_KEY_STORAGE, gemini: GEMINI_KEY_STORAGE }
+/** A mode chosen by a URL parameter: `fields` maps each input of the dialog's form, by name, to where its value is kept for reuse, with what it starts as. */
+export type Mode = {
+  param: string
+  isOn: boolean
+  labels: { on: string; off: string }
+  fields: Record<string, { storage: string; initial?: string }>
+}
 
 /**
- * Sim plays simulated sources; flight calls the models. The sources are chosen when the page loads, so switching reloads it in the other mode.
- * Launching always asks for both API keys first, prefilled with the ones kept from last time; the dialog's submit button returns "live".
+ * The sources are chosen when the page loads, so switching a mode reloads the page with or without its URL parameter.
+ * Turning it on always asks for the fields first, prefilled with what was kept from last time; the dialog's submit button returns the parameter's name.
  */
-export function bindModeToggle(toggle: HTMLButtonElement, dialog: HTMLDialogElement, isLive: boolean) {
+export function bindModeToggle(toggle: HTMLButtonElement, dialog: HTMLDialogElement, { param, isOn, labels, fields }: Mode) {
   const form = dialog.querySelector("form")!
   const inputOf = (name: string) => form.elements.namedItem(name) as HTMLInputElement
-  toggle.setAttribute("aria-pressed", `${isLive}`)
-  toggle.querySelector("b")!.textContent = isLive ? "flight" : "sim"
+  toggle.setAttribute("aria-pressed", `${isOn}`)
+  toggle.querySelector("b")!.textContent = isOn ? labels.on : labels.off
 
   toggle.addEventListener("click", () => {
-    if (isLive) return reloadAs(false)
-    for (const [name, storageKey] of Object.entries(KEY_FIELDS)) inputOf(name).value = localStorage.getItem(storageKey) ?? ""
+    if (isOn) return reloadWith(param, false)
+    for (const [name, { storage, initial }] of Object.entries(fields)) inputOf(name).value = localStorage.getItem(storage) ?? initial ?? ""
     dialog.showModal()
   })
   dialog.addEventListener("close", () => {
     const choice = dialog.returnValue
     dialog.returnValue = ""
-    if (choice !== "live") return
-    for (const [name, storageKey] of Object.entries(KEY_FIELDS)) localStorage.setItem(storageKey, inputOf(name).value.trim())
-    reloadAs(true)
+    if (choice !== param) return
+    for (const [name, { storage }] of Object.entries(fields)) localStorage.setItem(storage, inputOf(name).value.trim())
+    reloadWith(param, true)
   })
 }
 
-function reloadAs(isLive: boolean) {
+function reloadWith(param: string, isOn: boolean) {
   const url = new URL(location.href)
-  if (isLive) url.searchParams.set("live", "true")
-  else url.searchParams.delete("live")
+  if (isOn) url.searchParams.set(param, "true")
+  else url.searchParams.delete(param)
   location.assign(url)
 }

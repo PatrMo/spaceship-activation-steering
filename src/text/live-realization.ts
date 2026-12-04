@@ -1,4 +1,5 @@
 import { createDecisions, storedGeminiKey, type Question } from "../llm/decisions.ts"
+import { labelOf } from "./dimension.ts"
 import type { RealizationSource } from "./realization.ts"
 
 const MODEL = "gemini-decision-1"
@@ -10,7 +11,7 @@ export const liveRealization: RealizationSource = async function* ({ context, se
   const input = [
     ...(context ? [`STORY SO FAR\n${context}`] : []),
     `CANDIDATE SENTENCES\n${sentences.map((sentence, i) => `[${i + 1}] ${sentence}`).join("\n")}`,
-    `CONTROL\n${control}`,
+    `CONTROL\n${labelOf(control)}`,
   ].join("\n\n")
   const questions = Object.fromEntries(asked.map((index) => [keyOf(index), questionAbout(index)]))
   const { answers } = await createDecisions(apiKey, { model: MODEL, input, questions }, signal)

@@ -31,3 +31,9 @@ token-usage.log
 
 # written by scripts/capture
 .capture
+
+# written by server/identify.py and server/neurons.py: vectors and neurons identified per model
+server/vectors
+server/neurons
+__pycache__
+.venv

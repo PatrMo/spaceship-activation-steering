@@ -603,6 +603,7 @@
         display: contents;
       }
       #mode-toggle,
+      #steer-toggle,
       #sound-toggle,
       #extra-link {
         padding: 0 var(--gap);
@@ -625,16 +626,21 @@
           color: var(--ink);
         }
       }
-      #mode-toggle {
+      #mode-toggle,
+      #steer-toggle {
         border-left: none;
         border-right: var(--hair) solid var(--ink-5);
-
+      }
+      #mode-toggle {
         b {
           width: 6ch;
         }
         &[aria-pressed="false"] b {
           animation: blink 1s steps(1) infinite;
         }
+      }
+      #steer-toggle[aria-pressed="true"] b {
+        color: var(--hot);
       }
       @keyframes blink {
         50% {
@@ -647,8 +653,8 @@
       #sound-toggle[aria-pressed="false"] {
         color: var(--ink-4);
       }
-      /* Asks for the API keys each time live mode is entered. */
-      #live-keys {
+      /* Asks for a mode's API keys or address each time the mode is entered. */
+      dialog {
         width: min(48ch, 100% - 2 * var(--padding));
         padding: calc(2 * var(--gap));
         border: var(--hair) solid var(--ink-3);
@@ -685,8 +691,10 @@
           font: inherit;
         }
         /* Masked text rather than password fields, which password managers offer to save whatever autocomplete says. */
-        input {
+        input:not([type="url"]) {
           -webkit-text-security: disc;
+        }
+        input {
           border: var(--hair) solid var(--ink-3);
           &:focus {
             border-color: var(--hot);
@@ -697,7 +705,7 @@
           display: flex;
           justify-content: end;
           gap: var(--gap);
-          button[value="live"] {
+          button[value] {
             color: var(--bg);
             background: var(--hot);
             border: var(--hair) solid var(--hot);
@@ -870,6 +878,7 @@
     <div id="cursor" aria-hidden="true"></div>
     <footer id="tray">
       <button id="mode-toggle" type="button" aria-pressed="false" aria-label="flight mode">mode<b>sim</b></button>
+      <button id="steer-toggle" type="button" aria-pressed="false" aria-label="vector steering">vector<b>off</b></button>
       <output id="status" aria-live="off"></output>
       <button id="sound-toggle" type="button" aria-pressed="true" aria-label="sound">♪<b>on</b></button>
       <a id="extra-link" href="extra/style-1.html">extra</a>
@@ -912,6 +921,35 @@
         <p class="actions">
           <button type="button" command="close" commandfor="live-keys">abort</button>
           <button value="live">launch</button>
+        </p>
+      </form>
+    </dialog>
+    <dialog id="steering-service" aria-labelledby="steering-service-title" aria-describedby="steering-service-note" closedby="closerequest">
+      <form method="dialog" autocomplete="off">
+        <h2 id="steering-service-title">vector steering</h2>
+        <p id="steering-service-note">
+          Write the text with a model whose activations the future knobs steer, in place of prompts. It is served by a steering service: the local server in
+          this repository, or any service that speaks its protocol. The address and key are kept in this browser's local storage.
+        </p>
+        <label>endpoint <input name="endpoint" type="url" required autocomplete="off" spellcheck="false" autofocus /></label>
+        <label
+          >key
+          <input
+            name="key"
+            type="text"
+            placeholder="optional"
+            autocomplete="off"
+            autocapitalize="off"
+            autocorrect="off"
+            spellcheck="false"
+            data-1p-ignore
+            data-lpignore="true"
+            data-bwignore
+            data-form-type="other"
+        /></label>
+        <p class="actions">
+          <button type="button" command="close" commandfor="steering-service">abort</button>
+          <button value="steer">engage</button>
         </p>
       </form>
     </dialog>

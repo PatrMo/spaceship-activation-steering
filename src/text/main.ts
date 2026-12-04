@@ -7,6 +7,10 @@ import { caretAt, isAhead, pointAt, type Caret, type TextMetrics } from "./caret
 import { simulatedSource } from "./completion.ts"
 import { createConnections } from "./connections.ts"
 import { makeDraggable } from "./drag.ts"
+import { KEY_STORAGE as CEREBRAS_KEY_STORAGE } from "../llm/cerebras.ts"
+import { KEY_STORAGE as GEMINI_KEY_STORAGE } from "../llm/decisions.ts"
+import { DEFAULT_ENDPOINT, ENDPOINT_STORAGE, KEY_STORAGE as STEERING_KEY_STORAGE } from "../llm/steering.ts"
+import { gradedSettingOf, wordedSettingOf } from "./dimension.ts"
 import { createFutureKnobs } from "./future-knobs.ts"
 import { onPressAndHold } from "./hold.ts"
 import { createKeywordRelevance } from "./keyword-relevance.ts"
@@ -27,6 +31,12 @@ import { simulatedDimension } from "./simulated-dimension.ts"
 import { simulatedInfluence } from "./simulated-influence.ts"
 import { simulatedRealization } from "./simulated-realization.ts"
 import { simulatedRelevance } from "./simulated-relevance.ts"
+import { steeredAttention } from "./steered-attention.ts"
+import { steeredSource } from "./steered-completion.ts"
+import { steeredDimension } from "./steered-dimension.ts"
+import { steeredInfluence } from "./steered-influence.ts"
+import { steeredRealization } from "./steered-realization.ts"
+import { steeredRelevance } from "./steered-relevance.ts"
 import { isSoundOn, setSoundOn, startSound, type Sound } from "./sound/engine.ts"
 import { sounds } from "./sound/sounds.ts"
 import { showStatus } from "./status-line.ts"
@@ -56,6 +66,7 @@ const handle = $<HTMLButtonElement>("#pointer")
 const statusElement = $("#status")
 const soundToggle = $<HTMLButtonElement>("#sound-toggle")
 const modeToggle = $<HTMLButtonElement>("#mode-toggle")
+const steerToggle = $<HTMLButtonElement>("#steer-toggle")
 const extraLink = $<HTMLAnchorElement>("#extra-link")
 const railElement = $("#rail")
 const style = getComputedStyle(element)
@@ -64,13 +75,16 @@ await document.fonts.load(style.font)
 const measure = document.createElement("canvas").getContext("2d")!
 measure.font = style.font
 
-const isLive = new URLSearchParams(location.search).get("live") === "true"
-const stream = createTextStream(isLive ? liveSource : simulatedSource, render)
+const params = new URLSearchParams(location.search)
+const isLive = params.get("live") === "true"
+/** The text is written by a steering service: the future knobs act on its model's activations, and it offers their dimensions and scores their sentences. */
+const isSteered = params.get("steer") === "true"
+const stream = createTextStream(isSteered ? steeredSource : isLive ? liveSource : simulatedSource, render)
 const rail = createLeftRail(railElement)
-const connections = createConnections({ source: isLive ? liveInfluence : simulatedInfluence, onChange: refreshRail })
-const relevance = createKeywordRelevance(isLive ? liveRelevance : simulatedRelevance, refreshRail)
+const connections = createConnections({ source: isSteered ? steeredInfluence : isLive ? liveInfluence : simulatedInfluence, onChange: refreshRail })
+const relevance = createKeywordRelevance(isSteered ? steeredRelevance : isLive ? liveRelevance : simulatedRelevance, refreshRail)
 const attention = createAttentionKnobs({
-  source: isLive ? liveAttention : simulatedAttention,
+  source: isSteered ? steeredAttention : isLive ? liveAttention : simulatedAttention,
   textElement: element,
   knob: handle,
   linkPath: $<SVGPathElement>("#attention-links"),
@@ -89,10 +103,11 @@ const futureKnobs = createFutureKnobs({
   linkPath: $<SVGPathElement>("#future-links"),
   tunedLinkPath: $<SVGPathElement>("#future-tuned-link"),
   hud: $<SVGGElement>("#future-hud"),
-  source: isLive ? liveDimension : simulatedDimension,
-  realization: isLive ? liveRealization : simulatedRealization,
+  source: isSteered ? steeredDimension : isLive ? liveDimension : simulatedDimension,
+  realization: isSteered ? steeredRealization : isLive ? liveRealization : simulatedRealization,
   textElement: element,
   context: () => ({ text: shownText, leads: attention.leads() }),
+  settingOf: isSteered ? gradedSettingOf : wordedSettingOf,
   onChange: invalidateFuture,
 })
 let caret: Caret = { line: 0, x: 0 }
@@ -119,7 +134,18 @@ let didHold = false
 /** The previous drag point, for how fast the knob moves. */
 let lastDrag: { point: Point; at: number } | undefined
 
-bindModeToggle(modeToggle, $<HTMLDialogElement>("#live-keys"), isLive)
+bindModeToggle(modeToggle, $<HTMLDialogElement>("#live-keys"), {
+  param: "live",
+  isOn: isLive,
+  labels: { on: "flight", off: "sim" },
+  fields: { cerebras: { storage: CEREBRAS_KEY_STORAGE }, gemini: { storage: GEMINI_KEY_STORAGE } },
+})
+bindModeToggle(steerToggle, $<HTMLDialogElement>("#steering-service"), {
+  param: "steer",
+  isOn: isSteered,
+  labels: { on: "on", off: "off" },
+  fields: { endpoint: { storage: ENDPOINT_STORAGE, initial: DEFAULT_ENDPOINT }, key: { storage: STEERING_KEY_STORAGE } },
+})
 startSound()
 showSoundToggle()
 soundToggle.addEventListener("click", () => {
@@ -348,6 +374,7 @@ function pointerTargets(): PointerTarget[] {
       },
     })),
     { rects: [modeToggle.getBoundingClientRect()], pad: TRAY_PAD_PX, isHotOnHover: true, wake: modeToggle },
+    { rects: [steerToggle.getBoundingClientRect()], pad: TRAY_PAD_PX, isHotOnHover: true, wake: steerToggle },
     { rects: [soundToggle.getBoundingClientRect()], pad: TRAY_PAD_PX, isHotOnHover: true, wake: soundToggle },
     { rects: [extraLink.getBoundingClientRect()], pad: TRAY_PAD_PX, isHotOnHover: true, wake: extraLink },
   ]

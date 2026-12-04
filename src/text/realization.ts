@@ -1,8 +1,10 @@
+import type { Control } from "./dimension.ts"
+
 /**
  * Asks whether sentences deliver what a future knob's control asks for.
  * `sentences` follow `context` and are all given as context; only those at the `asked` indices are scored.
  */
-export type RealizationRequest = { context: string; sentences: string[]; asked: number[]; control: string }
+export type RealizationRequest = { context: string; sentences: string[]; asked: number[]; control: Control }
 
 /** How sure the scorer is, from 0 to 1, that the sentence at `index` delivers the control. */
 export type Realization = { index: number; confidence: number }
