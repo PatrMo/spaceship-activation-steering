@@ -1,3 +1,9 @@
+# This is an implementation of activation steering in [chuanqisun's](https://github.com/chuanqisun) Spaceship IDE.
+- modal used to host llm
+- available script for neuron detection
+- live steering with runtime hook
+- will add usage instructions shortly
+---
 # 🕹️ Spaceship IDE
 
 Steer your ideas in realtime, space pilot style!
